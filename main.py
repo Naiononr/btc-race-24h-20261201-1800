@@ -78,6 +78,18 @@ def _breakout(close):
     return close > max(closes[-BREAKOUT_BARS - 1:-1])
 
 
+def _exit_prices():
+    """Stop and trailing-stop closes for the current ride, in price units.
+
+    Both are integer floors of the entry close minus STOP_BPS and the peak
+    close since entry minus TRAIL_BPS -- the same arithmetic the inline
+    version used, factored out so the exit rule reads in one place.
+    """
+    stop = entry_close * (BPS - STOP_BPS) // BPS
+    trail = peak_close * (BPS - TRAIL_BPS) // BPS
+    return stop, trail
+
+
 def on_batch(state, batch):
     global entry_close, peak_close, arming_close
     fresh = False
@@ -97,8 +109,7 @@ def on_batch(state, batch):
             arming_close = 0
         if close > peak_close:
             peak_close = close
-        stop = entry_close * (BPS - STOP_BPS) // BPS
-        trail = peak_close * (BPS - TRAIL_BPS) // BPS
+        stop, trail = _exit_prices()
         if close <= stop or close <= trail:
             entry_close = 0
             peak_close = 0
